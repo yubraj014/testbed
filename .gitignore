@@ -1,0 +1,15 @@
+# Docker Compose variables (passwords)
+.env
+
+# Laravel secrets and generated files
+src/.env
+src/vendor/
+src/node_modules/
+src/storage/*.key
+src/public/storage
+src/public/hot
+
+# Editor / OS junk
+.idea/
+.vscode/
+.DS_Store
