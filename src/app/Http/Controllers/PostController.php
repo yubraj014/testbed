@@ -101,4 +101,14 @@ class PostController extends Controller
         $post->delete();
         return redirect()->route('posts.index')->with('success', 'Post deleted.');
     }
+
+    public function search(Request $request)
+    {
+
+        $term = $request->query('q', '');
+        $posts = DB::select(
+        "SELECT * FROM posts WHERE title LIKE '%" . $term . "%'"
+        );
+        return response()->json($posts);
+    }
 }
