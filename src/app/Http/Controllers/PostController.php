@@ -101,4 +101,21 @@ class PostController extends Controller
         $post->delete();
         return redirect()->route('posts.index')->with('success', 'Post deleted.');
     }
+    public function search(Request $request)
+    {
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $posts = Post::where('title', 'like', '%' . ($validated['q'] ?? '') . '%')->paginate(15);
+
+        return response()->json($posts);
+    }
+
+    public function latest()
+    {
+        $posts = Post::newestFirst()->take(5)->get();
+
+        return view('posts.index', compact('posts'));
+    }
 }
