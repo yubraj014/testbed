@@ -28,6 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+          extensions: mbstring, xml, curl, zip, sqlite3, pdo_sqlite
           tools: composer
 
       - name: Install the reviewer
@@ -37,16 +38,30 @@ jobs:
       - name: Create the diff
         run: git diff ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }} -- . ':!reviewer' > pr.diff
 
-      - name: PHPStan
-        run: vendor/bin/phpstan analyse --memory-limit=1G --error-format=json --no-progress > ../phpstan.json || true
+      - name: Install app dependencies (for PHPStan)
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate --no-interaction
         working-directory: src
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --error-format=json --no-progress 2>/dev/null > ../phpstan.json || true
+        working-directory: src
+
+      - name: Check PHPStan output (temporary)
+        run: head -c 300 phpstan.json
 
       - name: Review
         env:
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-        run: php reviewer/bin/review --diff=pr.diff --format=json > findings.json
+        run: |
+          php reviewer/bin/review --diff=pr.diff --format=json \
+            --phpstan=phpstan.json \
+            --project-root="$GITHUB_WORKSPACE/src" \
+            --path-prefix=src/ > findings.json
 
       - name: Post the review
         env:
