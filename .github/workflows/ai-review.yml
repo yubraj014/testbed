@@ -1,0 +1,51 @@
+name: AI code review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    # Pull requests from forks get no secrets, so skip them
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the project under review
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the reviewer
+        uses: actions/checkout@v4
+        with:
+          repository: yubraj014/laravel-ai-reviewer
+          path: reviewer
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+
+      - name: Install the reviewer
+        run: composer install --no-dev --no-interaction --prefer-dist
+        working-directory: reviewer
+
+      - name: Create the diff
+        run: git diff ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }} -- . ':!reviewer' > pr.diff
+
+      - name: Review
+        env:
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: php reviewer/bin/review --diff=pr.diff --format=json > findings.json
+
+      - name: Post the review
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: php reviewer/bin/post-comments findings.json
