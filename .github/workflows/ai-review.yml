@@ -49,9 +49,6 @@ jobs:
         run: vendor/bin/phpstan analyse --memory-limit=1G --error-format=json --no-progress 2>/dev/null > ../phpstan.json || true
         working-directory: src
 
-      - name: Check PHPStan output (temporary)
-        run: head -c 300 phpstan.json
-
       - name: Review
         env:
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
